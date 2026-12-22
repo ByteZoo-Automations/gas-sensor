@@ -17,7 +17,9 @@ SUPPLY_ENDPOINT = 3
 THRESHOLD_ENDPOINTS = {"amber": 4, "red": 5}
 THRESHOLD_MIN = 1
 THRESHOLD_MAX = 100
-THRESHOLD_STEP = 0.1
+THRESHOLD_STEP = 1
+SENSOR_DECIMALS = 1
+SUPPLY_DECIMALS = 2
 MEASUREMENT_REPORTING = ReportingConfig(min_interval=0, max_interval=60, reportable_change=1)
 SUPPLY_REPORTING = ReportingConfig(min_interval=0, max_interval=60, reportable_change=0.05)
 THRESHOLD_REPORTING = ReportingConfig(min_interval=0, max_interval=900, reportable_change=1)
@@ -54,14 +56,17 @@ def entity_key(translation_key: str) -> str:
 
 builder = QuirkBuilder(MANUFACTURER, MODEL).friendly_name(model="Gas Sensor", manufacturer=MANUFACTURER)
 
-# Sensor reading: the module output as a percentage of its own supply (replaces the generic ZHA Analog input sensor)
+# Sensor reading: the module output as a percentage of its own supply (replaces the generic ZHA Analog input sensor).
+# The value is rounded to the device's resolution here: ZHA does not pass a quirk's display precision on to the entity, and
+# the single-precision present value would otherwise show as 41.70000076293945.
 builder = builder.prevent_default_entity_creation(
     endpoint_id=SENSOR_ENDPOINT, cluster_id=AnalogInput.cluster_id, function=is_default_entity
 ).sensor(
     AnalogInput.AttributeDefs.present_value.name,
     AnalogInput.cluster_id,
     endpoint_id=SENSOR_ENDPOINT,
-    suggested_display_precision=1,
+    attribute_converter=lambda value: round(value, SENSOR_DECIMALS),
+    suggested_display_precision=SENSOR_DECIMALS,
     entity_type=EntityType.STANDARD,
     state_class=SensorStateClass.MEASUREMENT,
     unit=PERCENTAGE,
@@ -70,9 +75,10 @@ builder = builder.prevent_default_entity_creation(
     fallback_name="Sensor reading",
 )
 
-# Level: the device's Green / Amber / Red decision, plus Warmup and Fault. The ESP Zigbee stack declares the Multistate Input
-# present value non-reportable, so the configure-reporting step fails harmlessly; the reporting configuration still binds the
-# cluster, which the device's own level reports need.
+# Level: the device's Green / Amber / Red decision, plus Warmup and Fault. The present value is reportable, so the device
+# accepts the reporting configuration, with which ZHA also binds the cluster; the stack then reports the level at least once
+# a minute. Every change arrives at once in any case: the device reports the level itself, on every change and once a minute,
+# straight to the coordinator.
 builder = builder.prevent_default_entity_creation(
     endpoint_id=LEVEL_ENDPOINT, cluster_id=MultistateInput.cluster_id, function=is_default_entity
 ).enum(
@@ -87,14 +93,15 @@ builder = builder.prevent_default_entity_creation(
     fallback_name="Level",
 )
 
-# Supply voltage: the module supply, which the heater needs between 4.9 and 5.25 V
+# Supply voltage: the module supply, which the heater needs between 4.9 and 5.25 V (rounded like the sensor reading)
 builder = builder.prevent_default_entity_creation(
     endpoint_id=SUPPLY_ENDPOINT, cluster_id=AnalogInput.cluster_id, function=is_default_entity
 ).sensor(
     AnalogInput.AttributeDefs.present_value.name,
     AnalogInput.cluster_id,
     endpoint_id=SUPPLY_ENDPOINT,
-    suggested_display_precision=2,
+    attribute_converter=lambda value: round(value, SUPPLY_DECIMALS),
+    suggested_display_precision=SUPPLY_DECIMALS,
     entity_type=EntityType.DIAGNOSTIC,
     device_class=SensorDeviceClass.VOLTAGE,
     state_class=SensorStateClass.MEASUREMENT,
@@ -104,8 +111,10 @@ builder = builder.prevent_default_entity_creation(
     fallback_name="Supply voltage",
 )
 
-# Thresholds: settable, kept by the device across power cycles (amber must stay below red). The reporting configuration
-# also binds the cluster, so that the device can report a value it corrected (rejected write) and the saved values after a join.
+# Thresholds: settable, kept by the device across power cycles (amber must stay below red). The present value is reportable,
+# so the device accepts this reporting configuration too; the device also reports a threshold itself when it is set, when it
+# corrects a rejected value and after a join. ZHA writes a quirk's number rounded to a whole number, so the entities step in
+# whole percent (the device itself takes tenths).
 for name, endpoint_id in THRESHOLD_ENDPOINTS.items():
     builder = builder.prevent_default_entity_creation(
         endpoint_id=endpoint_id, cluster_id=AnalogOutput.cluster_id, function=is_default_entity

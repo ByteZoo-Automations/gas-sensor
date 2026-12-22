@@ -14,7 +14,7 @@ The device is a Seeed Studio XIAO ESP32-C6 module on a small custom carrier boar
 * Plug-In Build: The MQ module plugs into a socket on the carrier board, and board and module share one 3D-printed enclosure (Figure 1).
 * Cable Build: A right-angle header takes the place of the socket, and a short jumper cable runs to the MQ module in its own small enclosure, so the sensor can sit where the gas would gather, high on a wall for methane or low near the floor for LPG, while the controller stays by the outlet.
 
-Both enclosures come in a desk version and a wall-mount version. Everything needed to build the device is in this repository: the [Gerber files](./Gerbers) for the circuit board, the [print files](./Parts) for the enclosures, the [prebuilt firmware](./Binaries), the [Home Assistant and Zigbee2MQTT definitions](./Integrations), and the [assembly diagram and the board polarity guide](./Guides). The files are firmware version 1.0.1 and revision E of the circuit board. The design sources of the circuit board and the enclosures and the source code of the firmware are not included.
+Both enclosures come in a desk version and a wall-mount version. Everything needed to build the device is in this repository: the [Gerber files](./Gerbers) for the circuit board, the [print files](./Parts) for the enclosures, the [prebuilt firmware](./Binaries), the [Home Assistant and Zigbee2MQTT definitions](./Integrations), and the [assembly diagram and the board polarity guide](./Guides). The files are firmware version 1.0.2 and revision F of the circuit board. The design sources of the circuit board and the enclosures and the source code of the firmware are not included.
 
 ## Features
 

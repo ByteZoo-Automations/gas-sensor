@@ -35,8 +35,8 @@ const sensorReading = withIcon(numeric({
 
 // Level: the device's Green / Amber / Red decision (Multistate Input, endpoint 2, the only cluster of its kind, so its property
 // keeps the plain name 'level' through multiEndpointSkip).
-// The ESP Zigbee stack declares the Multistate Input present value non-reportable, so configuring reporting on it fails and
-// would abort the rest of the configure sequence; the device reports every level change itself, which only needs the binding below.
+// The device reports the level itself, on every change and once a minute, straight to the coordinator, so no reporting is
+// configured from Zigbee2MQTT's side (the present value is reportable, should a coordinator want to configure it).
 const level = withIcon(enumLookup({
     name: 'level',
     lookup: levelLookup,
@@ -67,8 +67,8 @@ const supplyVoltage = numeric({
 });
 
 // Thresholds: settable, kept by the device across power cycles (Analog Output, endpoints 4 and 5).
-// The device reports a threshold itself when it corrects a rejected value or after a join, so the cluster is bound below but
-// no reporting is configured (the Analog Output present value is not reportable on the ESP Zigbee stack either).
+// The device reports a threshold itself when it is set, when it corrects a rejected value and after a join, so no reporting
+// is configured here either (this present value is reportable as well).
 const thresholds = withIcon(numeric({
     name: 'threshold',
     cluster: 'genAnalogOutput',
@@ -86,7 +86,9 @@ const thresholds = withIcon(numeric({
     reporting: false,
 }), THRESHOLD_ICON);
 
-// Bind the level and threshold endpoints, so that the reports the device sends on its own reach Zigbee2MQTT
+// Bind the level and threshold clusters to the coordinator as well (the reporting configuration binds the two measurements).
+// The reports the device sends on its own are addressed to the coordinator and need no binding; with these bindings the
+// stack's attribute reporting of the two clusters, which reports a change by default, reaches Zigbee2MQTT too.
 const bindings = {
     configure: [
         setupConfigureForBinding('genMultistateInput', 'input', ['status']),
